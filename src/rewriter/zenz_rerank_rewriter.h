@@ -69,6 +69,7 @@
 #include <vector>
 
 #include "absl/strings/string_view.h"
+#include "absl/time/time.h"
 #include "converter/segments.h"
 #include "request/conversion_request.h"
 #include "rewriter/rewriter_interface.h"
@@ -113,8 +114,9 @@ class ZenzRerankRewriter : public RewriterInterface {
   // Re-scores the candidates of a single conversion segment in place.
   // `left_context` is optional preceding confirmed text (katakana/kanji
   // mixed surface, as-is; empty means "no context"). Returns true if the
-  // candidate order was changed.
-  bool RerankSegment(absl::string_view left_context,
+  // candidate order was changed. Gives up (segment untouched) once
+  // `deadline` has passed.
+  bool RerankSegment(absl::string_view left_context, absl::Time deadline,
                      Segment* segment) const;
 
   // Computes the per-character NLL of `candidate_value` following the

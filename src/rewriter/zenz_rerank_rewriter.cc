@@ -40,8 +40,14 @@
 #include <vector>
 
 #include "absl/log/log.h"
+#include "absl/strings/str_format.h"
 #include "absl/strings/string_view.h"
+#include "absl/time/clock.h"
+#include "absl/time/time.h"
+#include "base/file_stream.h"
+#include "base/file_util.h"
 #include "base/strings/japanese.h"
+#include "base/system_util.h"
 #include "base/util.h"
 #include "converter/candidate.h"
 #include "converter/segments.h"
@@ -80,6 +86,30 @@ constexpr double kNllSpan = 2.0;
 // このweightは実機での体感確認をもとに調整すること（本セッションではビルドが
 // 通ることの確認までがスコープ。実機確認は他機能とまとめて後日実施）。
 constexpr double kWeight = 300.0;
+
+// Upper limit of the time one Rewrite() call may spend on Zenz. Segments not
+// finished within it keep Mozc's own order. 250 ms is the value used by Mozkey;
+// tune it with zenz_timing.log.
+constexpr absl::Duration kTimeBudget = absl::Milliseconds(250);
+
+// Appends one line of timing numbers (no typed text) to
+// <user profile>/zenz_timing.log. The file is restarted when it exceeds 1 MB.
+void LogTiming(absl::Duration elapsed, size_t segments, size_t scored,
+               bool timed_out) {
+  const std::string path = FileUtil::JoinPath(
+      SystemUtil::GetUserProfileDirectory(), "zenz_timing.log");
+  OutputFileStream ofs(path, std::ios::app);
+  ofs.seekp(0, std::ios::end);
+  if (ofs.tellp() > (1 << 20)) {
+    ofs.close();
+    ofs.open(FileUtil::JoinPath(SystemUtil::GetUserProfileDirectory(),
+                                "zenz_timing.log"),
+             std::ios::trunc);
+  }
+  ofs << absl::StrFormat("elapsed_ms=%d segments=%d scored=%d timeout=%d\n",
+                         absl::ToInt64Milliseconds(elapsed), segments, scored,
+                         timed_out ? 1 : 0);
+}
 
 // Computes -log(softmax(logits)[token]), i.e. the negative log-likelihood
 // of `token` under the distribution described by `logits` (length n_vocab).
@@ -246,6 +276,7 @@ std::optional<double> ZenzRerankRewriter::ScoreCandidateNllPerChar(
 }
 
 bool ZenzRerankRewriter::RerankSegment(absl::string_view left_context,
+                                       absl::Time deadline,
                                        Segment* segment) const {
   const size_t score_count = std::min(kTopN, segment->candidates_size());
   if (score_count < 2) {
@@ -306,6 +337,10 @@ bool ZenzRerankRewriter::RerankSegment(absl::string_view left_context,
   std::vector<Scored> scored;
   scored.reserve(score_count);
   for (size_t c = 0; c < score_count; ++c) {
+    // A partially scored segment is left untouched.
+    if (absl::Now() >= deadline) {
+      return false;
+    }
     const converter::Candidate& candidate =
         segment->candidate(static_cast<int>(c));
     const std::optional<double> nll = ScoreCandidateNllPerChar(
@@ -393,6 +428,10 @@ bool ZenzRerankRewriter::Rewrite(const ConversionRequest& request,
     return false;
   }
 
+  const absl::Time start = absl::Now();
+  const absl::Time deadline = start + kTimeBudget;
+  size_t scored_segments = 0;
+  bool timed_out = false;
   bool modified = false;
   for (size_t i = 0; i < segments->conversion_segments_size(); ++i) {
     Segment* segment = segments->mutable_conversion_segment(i);
@@ -402,9 +441,17 @@ bool ZenzRerankRewriter::Rewrite(const ConversionRequest& request,
     if (segment->candidates_size() <= 1) {
       continue;
     }
+    if (absl::Now() >= deadline) {
+      timed_out = true;
+      break;
+    }
     const std::string left_context = BuildLeftContext(*segments, i);
-    modified |= RerankSegment(left_context, segment);
+    modified |= RerankSegment(left_context, deadline, segment);
+    ++scored_segments;
   }
+  timed_out = timed_out || absl::Now() >= deadline;
+  LogTiming(absl::Now() - start, segments->conversion_segments_size(),
+            scored_segments, timed_out);
   return modified;
 }
 

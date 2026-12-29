@@ -1148,6 +1148,9 @@ mozc_cc_library(
     hdrs = ["zenz_rerank_rewriter.h"],
     deps = [
         ":rewriter_interface",
+        "//base:file_stream",
+        "//base:file_util",
+        "//base:system_util",
         "//base:util",
         "//base/strings:japanese",
         "//converter:segments",
@@ -1155,6 +1158,8 @@ mozc_cc_library(
         "@llama_cpp//:llama_cpp",
         "@com_google_absl//absl/log",
         "@com_google_absl//absl/strings",
+        "@com_google_absl//absl/strings:str_format",
+        "@com_google_absl//absl/time",
     ],
     alwayslink = 1,
 )
