@@ -51,6 +51,7 @@
 #include "base/util.h"
 #include "converter/candidate.h"
 #include "converter/segments.h"
+#include "protocol/config.pb.h"
 #include "request/conversion_request.h"
 #include "llama.h"  // @llama_cpp//:llama_cpp (see bazel/BUILD.llama_cpp.bazel)
 
@@ -87,15 +88,10 @@ constexpr double kNllSpan = 2.0;
 // 通ることの確認までがスコープ。実機確認は他機能とまとめて後日実施）。
 constexpr double kWeight = 300.0;
 
-// Upper limit of the time one Rewrite() call may spend on Zenz. Segments not
-// finished within it keep Mozc's own order. 250 ms is the value used by Mozkey;
-// tune it with zenz_timing.log.
-constexpr absl::Duration kTimeBudget = absl::Milliseconds(250);
-
 // Appends one line of timing numbers (no typed text) to
 // <user profile>/zenz_timing.log. The file is restarted when it exceeds 1 MB.
 void LogTiming(absl::Duration elapsed, size_t segments, size_t scored,
-               bool timed_out) {
+               bool timed_out, uint32_t budget_msec, int threads) {
   const std::string path = FileUtil::JoinPath(
       SystemUtil::GetUserProfileDirectory(), "zenz_timing.log");
   OutputFileStream ofs(path, std::ios::app);
@@ -106,9 +102,9 @@ void LogTiming(absl::Duration elapsed, size_t segments, size_t scored,
                                 "zenz_timing.log"),
              std::ios::trunc);
   }
-  ofs << absl::StrFormat("elapsed_ms=%d segments=%d scored=%d timeout=%d\n",
+  ofs << absl::StrFormat("elapsed_ms=%d segments=%d scored=%d timeout=%d budget=%d threads=%d\n",
                          absl::ToInt64Milliseconds(elapsed), segments, scored,
-                         timed_out ? 1 : 0);
+                         timed_out ? 1 : 0, budget_msec, threads);
 }
 
 // Computes -log(softmax(logits)[token]), i.e. the negative log-likelihood
@@ -428,8 +424,17 @@ bool ZenzRerankRewriter::Rewrite(const ConversionRequest& request,
     return false;
   }
 
+  // Settings from the config dialog. Segments not finished within the time
+  // budget keep Mozc's own order.
+  const uint32_t budget_msec = request.config().zenz_time_budget_msec();
+  if (budget_msec == 0) {
+    return false;
+  }
+  const int threads = std::clamp<int>(request.config().zenz_threads(), 1, 16);
+  llama_set_n_threads(ctx_, threads, threads);
+
   const absl::Time start = absl::Now();
-  const absl::Time deadline = start + kTimeBudget;
+  const absl::Time deadline = start + absl::Milliseconds(budget_msec);
   size_t scored_segments = 0;
   bool timed_out = false;
   bool modified = false;
@@ -451,7 +456,7 @@ bool ZenzRerankRewriter::Rewrite(const ConversionRequest& request,
   }
   timed_out = timed_out || absl::Now() >= deadline;
   LogTiming(absl::Now() - start, segments->conversion_segments_size(),
-            scored_segments, timed_out);
+            scored_segments, timed_out, budget_msec, threads);
   return modified;
 }
 

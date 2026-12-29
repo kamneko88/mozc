@@ -365,6 +365,13 @@ message Config {
   // Cloud (300-319)
   //
   // Configuration for cloud sync feature. This field is obsolete.
+  // mozc_custom: Zenz reranking. High field numbers to avoid collisions with
+  // upstream and other forks.
+  // Time limit per conversion in milliseconds. 0 turns Zenz off.
+  optional uint32 zenz_time_budget_msec = 5001 [default = 250];
+  // Number of CPU threads used by Zenz.
+  optional uint32 zenz_threads = 5002 [default = 4];
+
   reserved 300;
   reserved "sync_config";
   reserved 301;

@@ -1764,6 +1764,35 @@
           </widget>
          </item>
          <item>
+          <widget class="QGroupBox" name="zenzGroupBox">
+           <property name="title">
+            <string>Zenz（AI による候補の並べ替え）</string>
+           </property>
+           <layout class="QFormLayout" name="zenzLayout">
+             <item row="0" column="0">
+               <widget class="QLabel" name="zenzTimeBudgetLabel">
+                <property name="text">
+                 <string>待ち時間の上限</string>
+                </property>
+               </widget>
+             </item>
+             <item row="0" column="1">
+               <widget class="QComboBox" name="zenzTimeBudgetComboBox"/>
+             </item>
+             <item row="1" column="0">
+               <widget class="QLabel" name="zenzThreadsLabel">
+                <property name="text">
+                 <string>CPU の使い方</string>
+                </property>
+               </widget>
+             </item>
+             <item row="1" column="1">
+               <widget class="QComboBox" name="zenzThreadsComboBox"/>
+             </item>
+           </layout>
+          </widget>
+         </item>
+         <item>
           <spacer name="verticalSpacer_2">
            <property name="orientation">
             <enum>Qt::Orientation::Vertical</enum>

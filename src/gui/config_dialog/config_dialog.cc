@@ -198,6 +198,15 @@ ConfigDialog::ConfigDialog()
   yenSignComboBox->addItem(tr("Yen Sign ¥"));
   yenSignComboBox->addItem(tr("Backslash \\"));
 
+  // mozc_custom: Zenz settings. The item data is the value stored in config.
+  zenzTimeBudgetComboBox->addItem(QString::fromUtf8("オフ（Zenz を使わない）"), 0);
+  zenzTimeBudgetComboBox->addItem(QString::fromUtf8("150 ミリ秒"), 150);
+  zenzTimeBudgetComboBox->addItem(QString::fromUtf8("250 ミリ秒"), 250);
+  zenzTimeBudgetComboBox->addItem(QString::fromUtf8("400 ミリ秒"), 400);
+  zenzThreadsComboBox->addItem(QString::fromUtf8("控えめ（2 スレッド）"), 2);
+  zenzThreadsComboBox->addItem(QString::fromUtf8("標準（4 スレッド）"), 4);
+  zenzThreadsComboBox->addItem(QString::fromUtf8("多め（8 スレッド）"), 8);
+
 #ifndef __APPLE__
   // On Windows/Linux, yenSignCombBox can be hidden.
   yenSignLabel->hide();
@@ -584,6 +593,16 @@ void ConfigDialog::ConvertFromProto(const config::Config &config) {
 
   characterFormEditor->Load(config);
 
+  // mozc_custom: fall back to the default for a value not in the list.
+  const int budget_index =
+      zenzTimeBudgetComboBox->findData(config.zenz_time_budget_msec());
+  zenzTimeBudgetComboBox->setCurrentIndex(
+      budget_index >= 0 ? budget_index : zenzTimeBudgetComboBox->findData(250));
+  const int threads_index =
+      zenzThreadsComboBox->findData(config.zenz_threads());
+  zenzThreadsComboBox->setCurrentIndex(
+      threads_index >= 0 ? threads_index : zenzThreadsComboBox->findData(4));
+
 #ifdef __APPLE__
   startupCheckBox->setChecked(MacUtil::CheckPrelauncherLoginItemStatus());
 #endif  // __APPLE__
@@ -638,6 +657,11 @@ void ConfigDialog::ConvertToProto(config::Config *config) const {
   GET_CHECKBOX(useJapaneseLayout, use_japanese_layout);
 
   GET_CHECKBOX(useModeIndicator, use_mode_indicator);
+
+  // mozc_custom: Zenz settings.
+  config->set_zenz_time_budget_msec(
+      zenzTimeBudgetComboBox->currentData().toUInt());
+  config->set_zenz_threads(zenzThreadsComboBox->currentData().toUInt());
 
   uint32_t auto_conversion_key = 0;
   if (kutenCheckBox->isChecked()) {

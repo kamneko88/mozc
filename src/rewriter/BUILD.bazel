@@ -1154,6 +1154,7 @@ mozc_cc_library(
         "//base:util",
         "//base/strings:japanese",
         "//converter:segments",
+        "//protocol:config_cc_proto",
         "//request:conversion_request",
         "@llama_cpp//:llama_cpp",
         "@com_google_absl//absl/log",
