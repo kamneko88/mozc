@@ -30,7 +30,7 @@
 // mozc_custom original file. Not part of upstream google/mozc.
 //
 // ZenzRerankRewriter re-scores the top-N candidates of each conversion
-// segment using a small GGUF language model (zenz-v3.1-small, served via
+// segment using a small GGUF language model (zenz-v3.2-small, served via
 // a vendored azooKey fork of llama.cpp) and nudges Mozc's own candidate
 // cost by a penalty-only correction derived from the model's per-character
 // negative log-likelihood (NLL). This is mozc_custom's "Should"-priority
@@ -94,7 +94,7 @@ namespace mozc {
 class ZenzRerankRewriter : public RewriterInterface {
  public:
   // `model_path` is a filesystem path to a GGUF model file (e.g.
-  // zenz-v3.1-small-Q5_K_M.gguf). The model is loaded eagerly in the
+  // zenz-v3.2-small-Q5_K_M.gguf). The model is loaded eagerly in the
   // constructor; see IsAvailable() to check whether loading succeeded.
   explicit ZenzRerankRewriter(absl::string_view model_path);
   ZenzRerankRewriter(const ZenzRerankRewriter&) = delete;

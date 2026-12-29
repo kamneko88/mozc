@@ -58,9 +58,13 @@ inline void Replace(QString &str, const char pattern[], const QString &repl) {
   str.replace(QLatin1String(pattern), repl);
 }
 
+// mozc_custom: name shown in the About dialog only. The product name used
+// elsewhere (GuiUtil::ProductName()) is unchanged.
+constexpr char kAboutProductName[] = "Moztkk";
+
 QString ReplaceString(const QString &str) {
   QString replaced(str);
-  Replace(replaced, "[ProductName]", GuiUtil::ProductName());
+  Replace(replaced, "[ProductName]", kAboutProductName);
 
 #ifdef GOOGLE_JAPANESE_INPUT_BUILD
   Replace(replaced, "[ProductUrl]", "https://www.google.co.jp/ime/");
@@ -97,6 +101,11 @@ AboutDialog::AboutDialog(QWidget *parent)
   setAutoFillBackground(true);
   std::string version_info = "(" + Version::GetMozcVersion() + ")";
   version_label->setText(QLatin1String(version_info.c_str()));
+  // Replace [ProductName] before the generic helper does.
+  setWindowTitle(ReplaceString(windowTitle()));
+  SetLabelText(label);
+  SetLabelText(label_terms);
+  SetLabelText(label_credits);
   GuiUtil::ReplaceWidgetLabels(this);
 
   QPalette palette;
@@ -115,9 +124,6 @@ AboutDialog::AboutDialog(QWidget *parent)
 #endif  // __APPLE__
 
   label->setFont(font);
-
-  SetLabelText(label_terms);
-  SetLabelText(label_credits);
 
   product_image_ =
       std::make_unique<QImage>(QLatin1String(":/product_logo.png"));

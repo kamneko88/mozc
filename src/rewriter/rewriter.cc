@@ -134,7 +134,7 @@ ABSL_FLAG(bool, use_history_rewriter, false, "Use history rewriter or not.");
 #ifdef _WIN32
 constexpr char kZenzModelPath[] =
     "D:\\Data\\10_Projects\\dev\\mozc_custom\\_local\\models\\"
-    "zenz-v3.1-small-Q5_K_M.gguf";
+    "zenz-v3.2-small-Q5_K_M.gguf";
 #else   // _WIN32
 constexpr char kZenzModelPath[] = "";
 #endif  // _WIN32
