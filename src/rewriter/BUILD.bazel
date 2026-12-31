@@ -1153,16 +1153,34 @@ mozc_cc_library(
         "//base:system_util",
         "//base:util",
         "//base/strings:japanese",
+        "//converter:attribute",
         "//converter:segments",
         "//protocol:config_cc_proto",
         "//request:conversion_request",
         "@llama_cpp//:llama_cpp",
+        "@com_google_absl//absl/container:flat_hash_set",
         "@com_google_absl//absl/log",
         "@com_google_absl//absl/strings",
         "@com_google_absl//absl/strings:str_format",
         "@com_google_absl//absl/time",
     ],
     alwayslink = 1,
+)
+
+mozc_cc_test(
+    name = "zenz_rerank_rewriter_test",
+    size = "small",
+    srcs = ["zenz_rerank_rewriter_test.cc"],
+    deps = [
+        ":zenz_rerank_rewriter",
+        "//converter:attribute",
+        "//converter:segments",
+        "//protocol:config_cc_proto",
+        "//request:conversion_request",
+        "//testing:gunit_main",
+        "//testing:mozctest",
+        "@com_google_absl//absl/strings",
+    ],
 )
 
 mozc_cc_library(

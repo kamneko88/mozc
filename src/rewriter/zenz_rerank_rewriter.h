@@ -29,33 +29,22 @@
 //
 // mozc_custom original file. Not part of upstream google/mozc.
 //
-// ZenzRerankRewriter re-scores the top-N candidates of each conversion
-// segment using a small GGUF language model (zenz-v3.2-small, served via
-// a vendored azooKey fork of llama.cpp) and nudges Mozc's own candidate
-// cost by a penalty-only correction derived from the model's per-character
-// negative log-likelihood (NLL). This is mozc_custom's "Should"-priority
-// item: improving multi-segment conversion accuracy without touching
-// Mozc's own converter/dictionary (see project Dev_note §6-19/§6-21).
+// ZenzRerankRewriter re-ranks the top candidates of each conversion segment
+// with a small GGUF language model (zenz-v3.2-small, served via a vendored
+// azooKey fork of llama.cpp), without touching Mozc's converter or dictionary.
 //
-// Design summary (agreed 2026-09-18, Dev_note §6-21):
-//  - The shared prompt prefix (left context + reading + output tag) is
-//    decoded once per segment; its last-position logits are cached and
-//    reused for every candidate (they only depend on the shared prefix).
-//  - Each candidate's own tokens are decoded on top of that shared prefix,
-//    then the KV cache is rolled back (llama_kv_cache_seq_rm) so the next
-//    candidate starts from the same shared prefix state.
-//  - correction = weight * clamp(nll_per_char_i - nll_per_char_min, 0, kNllSpan)
-//    is ADDED to the candidate's existing Mozc cost. Since Mozc cost is
-//    "lower is better" (same direction as NLL), the best-NLL candidate in
-//    the scored group gets correction == 0 (never rewarded), and worse
-//    candidates only get penalized (never promoted past what Mozc itself
-//    already believed). This mirrors azooKey-Desktop's own NLL reranker
-//    (PR #356/#385: `max(nll_min - nll_i, -2.0) * weight` added to a
-//    higher-is-better score, ranked descending) with the sign flipped to
-//    match Mozc's lower-is-better cost.
-//  - TODO(要検証・要チューニング): kWeight below is a placeholder. It must
-//    be tuned against real on-device conversions once this is wired in
-//    (batched verification, per project workflow).
+// Design summary (Dev_note 6-21, revised 2026-12-31):
+//  - The prompt holds the confirmed text on the left and the reading of the
+//    WHOLE sentence, so the words after a segment also influence its choice.
+//    It is decoded once per conversion.
+//  - Segments are processed from left to right. The candidates of a segment are
+//    scored by their negative log-likelihood per character (NLL) on top of the
+//    prompt, rolling the KV cache back each time. The text chosen for the
+//    segment is then appended to the prompt.
+//  - Mozc's own order is the base. A candidate is only penalized for being less
+//    likely than the best one, so nothing moves unless the model says so.
+//  - User dictionary words and kana-only candidates are treated specially,
+//    since the model does not know rare names (see RerankSegment()).
 //  - TODO(要検証): the model file path is currently the developer-machine
 //    path under mozc_custom/_local/models. Packaging/installer strategy
 //    for shipping the model has not been decided yet; see Dev_note §7.
@@ -111,13 +100,19 @@ class ZenzRerankRewriter : public RewriterInterface {
   bool IsAvailable() const { return model_ != nullptr && ctx_ != nullptr; }
 
  private:
-  // Re-scores the candidates of a single conversion segment in place.
-  // `left_context` is optional preceding confirmed text (katakana/kanji
-  // mixed surface, as-is; empty means "no context"). Returns true if the
-  // candidate order was changed. Gives up (segment untouched) once
-  // `deadline` has passed.
-  bool RerankSegment(absl::string_view left_context, absl::Time deadline,
-                     Segment* segment) const;
+  // Decodes `text` at position `*pos` of the KV cache, dropping whatever was
+  // there, and advances `*pos`. Returns the logits after the last token, or
+  // std::nullopt if the text does not fit in the context or decoding failed.
+  std::optional<std::vector<float>> DecodeText(absl::string_view text,
+                                               bool parse_special,
+                                               int* pos) const;
+
+  // Re-scores the candidates of a single conversion segment in place. The KV
+  // cache must hold the prompt up to `prefix_len`, and `prefix_logits` are the
+  // logits after it. Returns true if the candidate order was changed. Gives up
+  // (segment untouched) once `deadline` has passed.
+  bool RerankSegment(int prefix_len, const std::vector<float>& prefix_logits,
+                     absl::Time deadline, Segment* segment) const;
 
   // Computes the per-character NLL of `candidate_value` following the
   // already-decoded shared prefix (whose KV cache state is assumed current

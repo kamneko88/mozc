@@ -45,7 +45,8 @@ MINOR = 34
 # atok-custom: incremented from 6246 to 6247 (ZenzRerankRewriter n_threads 8->4)
 # atok-custom: incremented from 6251 to 6252 (run Zenz before user history)
 # atok-custom: incremented from 6252 to 6253 (Zenz: skip readings without hiragana)
-BUILD_OSS = 6253
+# atok-custom: incremented from 6253 to 6254 (Zenz: use following segments, keep Mozc order)
+BUILD_OSS = 6254
 
 # Number to be increased. This value may be replaced by other tools.
 BUILD = BUILD_OSS

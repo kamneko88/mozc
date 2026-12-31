@@ -873,7 +873,8 @@ TEST(EngineOutputTest, AddSegment) {
     absl::string_view normalized_value = kValue;
     EXPECT_EQ(segment.value(), normalized_value);
     EXPECT_EQ(segment.value_length(), Util::CharsLen(normalized_value));
-    EXPECT_EQ(segment.annotation(), commands::Preedit::Segment::UNDERLINE);
+    EXPECT_EQ(segment.annotation(),
+              commands::Preedit::Segment::UNDERLINE_CONVERTED);
     ++index;
   }
 
@@ -998,7 +999,8 @@ TEST(EngineOutputTest, FillConversion_MultiSegmentSpan) {
   // When candidate 0 (normal) is selected: 2 segments rendered
   {
     commands::Preedit preedit;
-    output::FillConversion(segments, 0, 0, &preedit);
+    output::FillConversion(
+        segments, 0, 0, /*is_focused_raw_reading=*/false, &preedit);
     EXPECT_EQ(preedit.segment_size(), 2);
     EXPECT_EQ(preedit.segment(0).value(), "私");
     EXPECT_EQ(preedit.segment(1).value(), "は");
@@ -1008,7 +1010,8 @@ TEST(EngineOutputTest, FillConversion_MultiSegmentSpan) {
   // rendered
   {
     commands::Preedit preedit;
-    output::FillConversion(segments, 0, 1, &preedit);
+    output::FillConversion(
+        segments, 0, 1, /*is_focused_raw_reading=*/false, &preedit);
     EXPECT_EQ(preedit.segment_size(), 1);
     EXPECT_EQ(preedit.segment(0).value(), "私は");
     EXPECT_EQ(preedit.segment(0).key(), "わたしは");
@@ -1037,7 +1040,8 @@ TEST(EngineOutputTest, FillConversion_MultiSegmentSpan) {
     c1->key = "なかのです";
 
     commands::Preedit preedit;
-    output::FillConversion(segs_with_multi_top, 1, 0, &preedit);
+    output::FillConversion(
+        segs_with_multi_top, 1, 0, /*is_focused_raw_reading=*/false, &preedit);
     EXPECT_EQ(preedit.segment_size(), 2);
     EXPECT_EQ(preedit.segment(0).value(), "私は");
     EXPECT_EQ(preedit.segment(1).value(), "中野です");
@@ -1049,7 +1053,8 @@ TEST(EngineOutputTest, FillConversion_MultiSegmentSpan) {
   {
     Segments empty_segments;
     commands::Preedit preedit;
-    output::FillConversion(empty_segments, 0, 0, &preedit);
+    output::FillConversion(
+        empty_segments, 0, 0, /*is_focused_raw_reading=*/false, &preedit);
     EXPECT_EQ(preedit.segment_size(), 0);
   }
 }
