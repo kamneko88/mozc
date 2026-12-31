@@ -446,6 +446,13 @@ bool ZenzRerankRewriter::Rewrite(const ConversionRequest& request,
     if (segment->candidates_size() <= 1) {
       continue;
     }
+    // Zenz is a kana-kanji model. Readings without any kana (expressions such
+    // as "1+1=", alphanumerics, symbols) keep Mozc's own order; otherwise the
+    // calculator result is pushed below the expression itself.
+    if (!Util::ContainsScriptType(segment->key(), Util::HIRAGANA) &&
+        !Util::ContainsScriptType(segment->key(), Util::KATAKANA)) {
+      continue;
+    }
     if (absl::Now() >= deadline) {
       timed_out = true;
       break;

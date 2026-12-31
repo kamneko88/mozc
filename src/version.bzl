@@ -43,7 +43,8 @@ MINOR = 34
 # atok-custom: incremented from 6245 to 6246 (preedit underline styles: dotted
 # input / solid converted-unfocused / bold solid focused)
 # atok-custom: incremented from 6246 to 6247 (ZenzRerankRewriter n_threads 8->4)
-BUILD_OSS = 6251
+# atok-custom: incremented from 6251 to 6252 (run Zenz before user history)
+BUILD_OSS = 6252
 
 # Number to be increased. This value may be replaced by other tools.
 BUILD = BUILD_OSS

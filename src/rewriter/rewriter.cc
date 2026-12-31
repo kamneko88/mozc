@@ -178,6 +178,16 @@ Rewriter::Rewriter(const engine::Modules& modules) {
   AddRewriter(std::make_unique<DiceRewriter>());
   AddRewriter(std::make_unique<SmallLetterRewriter>());
 
+  // mozc_custom: Zenz-based re-ranking of the top candidates (Should item,
+  // Dev_note §6-19/§6-21). Must be placed BEFORE the user history rewriters:
+  // Zenz re-sorts by cost and knows nothing about the user's history, so
+  // running it after them undoes the learned order and the last committed
+  // candidate never comes first (fixed 2026-12-31). If the model file is
+  // missing or fails to load, ZenzRerankRewriter disables itself and
+  // Rewrite() becomes a no-op (see zenz_rerank_rewriter.h), so this is safe
+  // even when kZenzModelPath does not exist on a given machine.
+  AddRewriter(std::make_unique<ZenzRerankRewriter>(kZenzModelPath));
+
   if (absl::GetFlag(FLAGS_use_history_rewriter)) {
     AddRewriter(std::make_unique<UserBoundaryHistoryRewriter>());
     AddRewriter(
@@ -210,14 +220,6 @@ Rewriter::Rewriter(const engine::Modules& modules) {
   AddRewriter(std::make_unique<RemoveRedundantCandidateRewriter>());
   AddRewriter(make_unique_from_tuples<A11yDescriptionRewriter>(
       data_manager.GetA11yDescriptionRewriterData()));
-
-  // mozc_custom: Zenz-based re-ranking of the top candidates (Should item,
-  // Dev_note §6-19/§6-21). Placed last so it sees the final candidate set
-  // produced by every other rewriter above. If the model file is missing
-  // or fails to load, ZenzRerankRewriter disables itself and Rewrite()
-  // becomes a no-op (see zenz_rerank_rewriter.h), so this is safe even
-  // when kZenzModelPath does not exist on a given machine.
-  AddRewriter(std::make_unique<ZenzRerankRewriter>(kZenzModelPath));
 }
 
 }  // namespace mozc

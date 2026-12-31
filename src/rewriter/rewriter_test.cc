@@ -30,6 +30,7 @@
 #include "rewriter/rewriter.h"
 
 #include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <string>
 
@@ -135,6 +136,55 @@ TEST_F(RewriterTest, EmoticonsAboveSymbols) {
   EXPECT_NE(emoticon_index, -1);
   EXPECT_NE(symbol_index, -1);
   EXPECT_LT(emoticon_index, symbol_index);
+}
+
+// mozc_custom: the candidate the user committed last must come first the next
+// time, even when ZenzRerankRewriter prefers another one. This guards the
+// registration order in rewriter.cc. It exercises Zenz only on machines where
+// the model file exists.
+TEST_F(RewriterTest, LastCommittedCandidateComesFirst) {
+  const ConversionRequest request;
+
+  const auto init_segments = [](Segments* segments) {
+    segments->Clear();
+    Segment* seg = segments->push_back_segment();
+    seg->set_key("きかい");
+    int32_t cost = 1000;
+    for (const char* value : {"機械", "機会", "器械"}) {
+      converter::Candidate* candidate = seg->add_candidate();
+      candidate->key = "きかい";
+      candidate->content_key = "きかい";
+      candidate->value = value;
+      candidate->content_value = value;
+      candidate->cost = cost;
+      cost += 1000;
+    }
+  };
+  const auto find_index = [](const Segment& seg, const std::string& value) {
+    for (int i = 0; i < static_cast<int>(seg.candidates_size()); ++i) {
+      if (seg.candidate(i).value == value) {
+        return i;
+      }
+    }
+    return -1;
+  };
+
+  // Choose the lowest candidate and commit it, as Converter does.
+  Segments segments;
+  init_segments(&segments);
+  rewriter_->Rewrite(request, &segments);
+  Segment* seg = segments.mutable_conversion_segment(0);
+  const int index = find_index(*seg, "器械");
+  ASSERT_GT(index, 0);
+  seg->move_candidate(index, 0);
+  seg->mutable_candidate(0)->attributes |= converter::Attribute::RERANKED;
+  seg->set_segment_type(Segment::FIXED_VALUE);
+  rewriter_->Finish(request, segments);
+
+  // The same reading is converted again.
+  init_segments(&segments);
+  rewriter_->Rewrite(request, &segments);
+  EXPECT_EQ(segments.conversion_segment(0).candidate(0).value, "器械");
 }
 
 }  // namespace mozc
