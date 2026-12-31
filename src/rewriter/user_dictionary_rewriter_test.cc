@@ -35,11 +35,14 @@
 #include <vector>
 
 #include "absl/log/check.h"
+#include "absl/strings/str_cat.h"
 #include "absl/strings/str_join.h"
 #include "absl/strings/string_view.h"
 #include "converter/attribute.h"
 #include "converter/candidate.h"
 #include "converter/segments.h"
+#include "dictionary/dictionary_mock.h"
+#include "dictionary/dictionary_token.h"
 #include "request/conversion_request.h"
 #include "testing/gunit.h"
 #include "testing/mozctest.h"
@@ -164,6 +167,87 @@ TEST_F(UserDictionaryRewriterTest, RewriteTest) {
     AddCandidate("5", false, &segments);
     EXPECT_TRUE(rewriter.Rewrite(request, &segments));
     EXPECT_EQ(GetCandidates(segments), "1 4 2 3 5");
+  }
+}
+
+// atok-custom: only registered words are moved up when the dictionary is given.
+class FakeUserDictionary : public dictionary::MockUserDictionary {
+ public:
+  explicit FakeUserDictionary(
+      std::vector<std::pair<std::string, std::string>> words)
+      : words_(std::move(words)) {}
+
+  void LookupExact(absl::string_view key, Callback* callback) const override {
+    for (const auto& [word_key, word_value] : words_) {
+      if (word_key != key) {
+        continue;
+      }
+      dictionary::Token token;
+      token.key = word_key;
+      token.value = word_value;
+      if (callback->OnToken(key, key, token) != Callback::TRAVERSE_CONTINUE) {
+        return;
+      }
+    }
+  }
+
+ private:
+  const std::vector<std::pair<std::string, std::string>> words_;
+};
+
+void AddWord(absl::string_view content_key, absl::string_view content_value,
+             absl::string_view suffix, bool is_user_dictionary,
+             Segment* segment) {
+  converter::Candidate* candidate = segment->add_candidate();
+  candidate->content_key = std::string(content_key);
+  candidate->content_value = std::string(content_value);
+  candidate->key = absl::StrCat(content_key, suffix);
+  candidate->value = absl::StrCat(content_value, suffix);
+  if (is_user_dictionary) {
+    candidate->attributes |= converter::Attribute::USER_DICTIONARY;
+  }
+}
+
+TEST_F(UserDictionaryRewriterTest, OnlyRegisteredWordsArePromoted) {
+  const FakeUserDictionary dictionary({{"じ", "次"},
+                                       {"しん", "心"},
+                                       {"か", "過"},
+                                       {"じしん", "慈清"},
+                                       {"てんかいよう", "展開用"}});
+  const UserDictionaryRewriter rewriter(&dictionary);
+  const ConversionRequest request;
+  {
+    // Made of two registered fragments vs. a registered word.
+    Segments segments;
+    Segment* segment = segments.push_back_segment();
+    segment->set_key("じしん");
+    AddWord("じしん", "自身", "", false, segment);
+    AddWord("じしん", "地震", "", false, segment);
+    AddWord("じしん", "次心", "", true, segment);
+    AddWord("じしん", "慈清", "", true, segment);
+    EXPECT_TRUE(rewriter.Rewrite(request, &segments));
+    EXPECT_EQ(GetCandidates(segments), "自身 慈清 地震 次心");
+  }
+  {
+    // A registered word followed by leftover kana.
+    Segments segments;
+    Segment* segment = segments.push_back_segment();
+    segment->set_key("かんきょう");
+    AddWord("かんきょう", "環境", "", false, segment);
+    AddWord("かんきょう", "艦橋", "", false, segment);
+    AddWord("か", "過", "んきょう", true, segment);
+    EXPECT_FALSE(rewriter.Rewrite(request, &segments));
+  }
+  {
+    // A registered word followed by a particle, split differently at the top.
+    Segments segments;
+    Segment* segment = segments.push_back_segment();
+    segment->set_key("てんかいようには");
+    AddWord("てんかい", "展開", "ようには", false, segment);
+    AddWord("てんかい", "転回", "ようには", false, segment);
+    AddWord("てんかいよう", "展開用", "には", true, segment);
+    EXPECT_TRUE(rewriter.Rewrite(request, &segments));
+    EXPECT_EQ(GetCandidates(segments), "展開ようには 展開用には 転回ようには");
   }
 }
 

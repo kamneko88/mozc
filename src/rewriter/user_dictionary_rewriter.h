@@ -30,7 +30,9 @@
 #ifndef MOZC_REWRITER_USER_DICTIONARY_REWRITER_H_
 #define MOZC_REWRITER_USER_DICTIONARY_REWRITER_H_
 
+#include "converter/candidate.h"
 #include "converter/segments.h"
+#include "dictionary/dictionary_interface.h"
 #include "request/conversion_request.h"
 #include "rewriter/rewriter_interface.h"
 
@@ -39,12 +41,28 @@ namespace mozc {
 // A special rewriter that tweaks the ranking of user dictionary candidates.
 class UserDictionaryRewriter : public RewriterInterface {
  public:
+  // atok-custom: when `user_dictionary` is given, only the candidates that are a
+  // registered word as a whole, or one followed by the same particles as the
+  // first candidate, are moved up. Candidates that merely contain a short
+  // registered word somewhere keep their own rank. `user_dictionary` must
+  // outlive this object.
+  explicit UserDictionaryRewriter(
+      const dictionary::UserDictionaryInterface* user_dictionary = nullptr)
+      : user_dictionary_(user_dictionary) {}
+
   int capability(const ConversionRequest& request) const override {
     return RewriterInterface::CONVERSION | RewriterInterface::PREDICTION;
   }
 
   bool Rewrite(const ConversionRequest& request,
                Segments* segments) const override;
+
+ private:
+  // `top` is the first candidate of the same segment.
+  bool IsPromotable(const converter::Candidate& top,
+                    const converter::Candidate& candidate) const;
+
+  const dictionary::UserDictionaryInterface* user_dictionary_;
 };
 
 }  // namespace mozc

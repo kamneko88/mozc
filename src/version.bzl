@@ -46,7 +46,8 @@ MINOR = 34
 # atok-custom: incremented from 6251 to 6252 (run Zenz before user history)
 # atok-custom: incremented from 6252 to 6253 (Zenz: skip readings without hiragana)
 # atok-custom: incremented from 6253 to 6254 (Zenz: use following segments, keep Mozc order)
-BUILD_OSS = 6254
+# atok-custom: incremented from 6254 to 6255 (promote only registered user dictionary words)
+BUILD_OSS = 6255
 
 # Number to be increased. This value may be replaced by other tools.
 BUILD = BUILD_OSS

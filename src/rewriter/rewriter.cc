@@ -150,7 +150,8 @@ Rewriter::Rewriter(const engine::Modules& modules) {
       modules.GetSingleKanjiDictionary();
 
 #ifdef MOZC_USER_DICTIONARY_REWRITER
-  AddRewriter(std::make_unique<UserDictionaryRewriter>());
+  AddRewriter(
+      std::make_unique<UserDictionaryRewriter>(&modules.GetUserDictionary()));
 #endif  // MOZC_USER_DICTIONARY_REWRITER
 
   AddRewriter(make_unique_from_tuples<FocusCandidateRewriter>(
