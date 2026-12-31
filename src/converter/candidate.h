@@ -153,6 +153,11 @@ class Candidate {
   // The style is defined in enum |Command|.
   Command command = DEFAULT_COMMAND;
 
+  // atok-custom: how much less likely this candidate is than the best one of the
+  // segment according to ZenzRerankRewriter (difference of the negative
+  // log-likelihood per character). 0 if it is the best one or was not compared.
+  float zenz_gap = 0.0f;
+
   // Boundary information for real time conversion.  This will be set only for
   // real time conversion result candidates.  Each element is the encoded
   // lengths of key, value, content key and content value.

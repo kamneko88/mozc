@@ -68,6 +68,7 @@ void Candidate::Clear() {
   usage_description.clear();
   cost = 0;
   structure_cost = 0;
+  zenz_gap = 0.0f;
   wcost = 0;
   lid = 0;
   rid = 0;

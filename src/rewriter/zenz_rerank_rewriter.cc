@@ -35,6 +35,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <limits>
 #include <numeric>
 #include <optional>
 #include <string>
@@ -395,6 +396,32 @@ bool ZenzRerankRewriter::RerankSegment(int prefix_len,
   for (const Scored& s : scored) {
     if (s.may_overtake) {
       nll_min = std::min(nll_min, s.nll_per_char);
+    }
+  }
+
+  // Tell UserSegmentHistoryRewriter how sure the model is. The same text can
+  // appear more than once with different parts of speech. Kanji or kana is a
+  // matter of the user's taste, not of the context, so kana-only candidates are
+  // left out on both sides of the comparison.
+  double kanji_nll_min = std::numeric_limits<double>::infinity();
+  for (const Scored& s : scored) {
+    if (!IsKanaOnly(segment->candidate(static_cast<int>(s.index)).value)) {
+      kanji_nll_min = std::min(kanji_nll_min, s.nll_per_char);
+    }
+  }
+  for (const Scored& s : scored) {
+    const std::string value =
+        segment->candidate(static_cast<int>(s.index)).value;
+    if (IsKanaOnly(value)) {
+      continue;
+    }
+    const float gap = static_cast<float>(s.nll_per_char - kanji_nll_min);
+    for (size_t c = 0; c < segment->candidates_size(); ++c) {
+      converter::Candidate* candidate =
+          segment->mutable_candidate(static_cast<int>(c));
+      if (candidate->value == value) {
+        candidate->zenz_gap = gap;
+      }
     }
   }
 

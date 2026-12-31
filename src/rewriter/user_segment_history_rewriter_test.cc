@@ -312,6 +312,58 @@ TEST_F(UserSegmentHistoryRewriterTest, ConfigTest) {
   }
 }
 
+// atok-custom: a word learned in another context gives way when Zenz is sure.
+TEST_F(UserSegmentHistoryRewriterTest, ZenzGapTest) {
+  std::unique_ptr<UserSegmentHistoryRewriter> rewriter(
+      CreateUserSegmentHistoryRewriter());
+  const ConversionRequest convreq = CreateConversionRequest();
+
+  // Learns candidate2 for the first of `size` segments.
+  const auto learn = [&](size_t size) {
+    rewriter->Clear();
+    Segments segments;
+    InitSegments(&segments, size);
+    segments.mutable_segment(0)->move_candidate(2, 0);
+    segments.mutable_segment(0)->mutable_candidate(0)->attributes |=
+        converter::Attribute::RERANKED;
+    for (size_t i = 0; i < size; ++i) {
+      segments.mutable_segment(i)->set_segment_type(Segment::FIXED_VALUE);
+    }
+    rewriter->Finish(convreq, segments);
+  };
+  const auto convert = [&](size_t size, float gap, absl::string_view next,
+                           uint16_t id) {
+    Segments segments;
+    InitSegments(&segments, size);
+    for (size_t i = 0; i < kCandidatesSize; ++i) {
+      segments.mutable_segment(0)->mutable_candidate(i)->lid = id;
+      segments.mutable_segment(0)->mutable_candidate(i)->rid = id;
+    }
+    segments.mutable_segment(0)->mutable_candidate(2)->zenz_gap = gap;
+    if (!next.empty()) {
+      segments.mutable_segment(1)->mutable_candidate(0)->value =
+          std::string(next);
+    }
+    rewriter->Rewrite(convreq, &segments);
+    return segments.segment(0).candidate(0).value;
+  };
+
+  learn(2);
+  // Another neighbor.
+  EXPECT_EQ(convert(2, 0.0f, "other", 0), "candidate2");
+  EXPECT_EQ(convert(2, 0.5f, "other", 0), "candidate2");
+  EXPECT_EQ(convert(2, 2.0f, "other", 0), "candidate0");
+  // The same neighbor.
+  EXPECT_EQ(convert(2, 2.0f, "", 0), "candidate2");
+  // Names do not depend on the context.
+  EXPECT_EQ(convert(2, 2.0f, "other", pos_matcher().GetLastNameId()),
+            "candidate2");
+
+  // A single word.
+  learn(1);
+  EXPECT_EQ(convert(1, 2.0f, "", 0), "candidate2");
+}
+
 TEST_F(UserSegmentHistoryRewriterTest, DisableTest) {
   Segments segments;
   std::unique_ptr<UserSegmentHistoryRewriter> rewriter(

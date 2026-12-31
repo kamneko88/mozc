@@ -87,6 +87,12 @@ constexpr char kFileName[] = "user://segment.db";
 
 constexpr size_t kRevertCacheSize = 16;
 
+// atok-custom: see IsAgainstContext(). Tuned on 2026-12-31: at 1.0, 19 of 31 words
+// learned in another sentence stop interfering, while everything learned in the
+// same sentence or as a single word is kept. Below that, the user's preferred
+// spellings start to be lost.
+constexpr float kMaxZenzGap = 1.0f;
+
 bool UseInnerSegments(const ConversionRequest& request) {
   return request.request().mixed_conversion();
 }
@@ -443,6 +449,29 @@ UserSegmentHistoryRewriter::UserSegmentHistoryRewriter(
   CHECK_EQ(sizeof(uint32_t), sizeof(KeyTriggerValue));
 }
 
+// atok-custom: returns true if ZenzRerankRewriter is confident that the context
+// calls for another word. Then a word learned in a different context should not
+// be brought here (e.g. "機械を動かす" -> "機会を逃す"). What was learned with the
+// same neighbors, or for the same single word, still applies.
+bool UserSegmentHistoryRewriter::IsAgainstContext(
+    const Segments& segments, size_t segment_index,
+    const converter::Candidate& candidate) const {
+  if (segments.segments_size() <= 1 || candidate.zenz_gap <= kMaxZenzGap) {
+    return false;
+  }
+  // The context does not tell how a person's name is written. Many common words
+  // are also family names, so look for a reading as an ordinary word.
+  const Segment& segment = segments.segment(segment_index);
+  for (size_t i = 0; i < segment.candidates_size(); ++i) {
+    const converter::Candidate& c = segment.candidate(i);
+    if (c.value == candidate.value && !pos_matcher_->IsLastName(c.lid) &&
+        !pos_matcher_->IsFirstName(c.lid)) {
+      return true;
+    }
+  }
+  return false;
+}
+
 UserSegmentHistoryRewriter::Score UserSegmentHistoryRewriter::GetScore(
     const ConversionRequest& request, const Segments& segments,
     size_t segment_index, int candidate_index) const {
@@ -462,7 +491,8 @@ UserSegmentHistoryRewriter::Score UserSegmentHistoryRewriter::GetScore(
       segments.resized() ||
       (candidate.attributes & converter::Attribute::CONTEXT_SENSITIVE) ||
       (segments.segment(segment_index).candidate(0).attributes &
-       converter::Attribute::CONTEXT_SENSITIVE);
+       converter::Attribute::CONTEXT_SENSITIVE) ||
+      IsAgainstContext(segments, segment_index, candidate);
 
   const uint32_t trigram_weight = (segments_size == 3) ? 180 : 30;
   const uint32_t bigram_weight = (segments_size == 2) ? 60 : 10;
