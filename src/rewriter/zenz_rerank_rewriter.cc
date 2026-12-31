@@ -448,9 +448,10 @@ bool ZenzRerankRewriter::Rewrite(const ConversionRequest& request,
     }
     // Zenz is a kana-kanji model. Readings without any kana (expressions such
     // as "1+1=", alphanumerics, symbols) keep Mozc's own order; otherwise the
-    // calculator result is pushed below the expression itself.
-    if (!Util::ContainsScriptType(segment->key(), Util::HIRAGANA) &&
-        !Util::ContainsScriptType(segment->key(), Util::KATAKANA)) {
+    // calculator result is pushed below the expression itself. Only HIRAGANA is
+    // checked because "ー" and "・", which stand for "-" and "/" in expressions,
+    // are classified as KATAKANA.
+    if (!Util::ContainsScriptType(segment->key(), Util::HIRAGANA)) {
       continue;
     }
     if (absl::Now() >= deadline) {

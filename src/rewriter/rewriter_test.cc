@@ -187,4 +187,22 @@ TEST_F(RewriterTest, LastCommittedCandidateComesFirst) {
   EXPECT_EQ(segments.conversion_segment(0).candidate(0).value, "器械");
 }
 
+// mozc_custom: ZenzRerankRewriter must not push the calculator result down.
+// "ー" and "・" are what the "-" and "/" keys may produce in kana mode.
+TEST_F(RewriterTest, CalculatorResultComesFirst) {
+  for (const char* key : {"1+1=", "１＋１＝", "5ー3=", "4・2="}) {
+    const ConversionRequest request;
+    Segments segments;
+    Segment* seg = segments.push_back_segment();
+    seg->set_key(key);
+    converter::Candidate* candidate = seg->add_candidate();
+    candidate->key = key;
+    candidate->content_key = key;
+    candidate->value = key;
+    candidate->content_value = key;
+    rewriter_->Rewrite(request, &segments);
+    EXPECT_EQ(segments.conversion_segment(0).candidate(0).value, "2") << key;
+  }
+}
+
 }  // namespace mozc
